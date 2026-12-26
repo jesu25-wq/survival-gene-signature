@@ -1,5 +1,17 @@
 .venv/
 __pycache__/
-*.pyc
+*.py[cod]
 .DS_Store
+
+# Large raw & processed omics data (keep small summaries if needed)
 data/raw/
+data/processed/*.csv.gz
+data/processed/*.csv
+data/processed/*.tsv
+data/processed/*.parquet
+
+# Optional: ignore huge intermediate artifacts, keep scripts/docs/key figures
+*.h5
+*.hdf5
+*.bam
+*.bai
