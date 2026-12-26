@@ -1,0 +1,143 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+
+\title{\textbf{A Survival-Linked Prognostic Gene Signature in Lung Adenocarcinoma with Independent External Validation}}
+\author{Jesu M. Kashyap}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent\textbf{Motivation:} Lung adenocarcinoma (LUAD) exhibits substantial clinical heterogeneity, and transcriptomic risk models frequently fail to generalize across independent cohorts due to overfitting and platform shifts. \\
+\textbf{Methods:} Using TCGA-LUAD ($N=502$ tumors, 182 deaths; 59 matched normals) as the discovery cohort and GSE72094 ($N=398$ tumors, 113 deaths) as an independent external validation cohort, we harmonized 18,377 shared genes, performed Tumor vs.\ Normal differential expression ($\text{FDR} < 0.05$, $|\log_2\text{FC}| \ge 1.0$), screened candidates via univariate Cox regression ($p < 0.05$), and fit a 10-fold cross-validated LASSO-Cox model. \\
+\textbf{Results:} The resulting 35-gene signature stratified TCGA-LUAD patients into High- and Low-risk groups ($\text{HR} = 3.30$, 95\% CI: 2.40--4.54, log-rank $p = 1.06e-14$, C-index $= 0.737$). Applied without refitting to GSE72094 using the fixed TCGA $\beta$ weights and median cutoff, the signature retained strong prognostic separation ($\text{HR} = 2.39$, 95\% CI: 1.62--3.53, log-rank $p = 6.08e-06$, C-index $= 0.660$), with 1-, 3-, and 5-year time-dependent AUCs of 0.717, 0.696, and 0.627, respectively.
+\end{abstract}
+
+\section{Introduction}
+Identifying compact, reproducible transcriptomic signatures that stratify overall survival (OS) in lung adenocarcinoma (LUAD) is a central problem in translational oncology. High-dimensional expression profiles ($p \gg n$) are prone to severe overfitting when feature selection and model evaluation are not strictly separated. Here, we implement an end-to-end, reproducible survival modeling pipeline trained exclusively on RNA-seq data from TCGA-LUAD and evaluated out-of-sample on an independent microarray cohort (GSE72094).
+
+\section{Methods}
+
+\subsection{Data Acquisition and Leakage-Free Preprocessing}
+Primary tumor ($n=515$) and solid tissue normal ($n=59$) RNA-seq expression profiles ($\log_2(\text{RSEM}+1)$) and curated OS outcomes for TCGA-LUAD were retrieved from UCSC Xena; 502 primary tumors had positive follow-up time and complete OS annotations (182 events; median follow-up 656 days). For external validation, normalized microarray expression and survival metadata for GSE72094 (platform GPL15048; $N=398$ tumors, 113 events; median follow-up 824 days) were obtained from NCBI GEO. Probe IDs were mapped to official HGNC gene symbols and collapsed by mean expression. Restricting both datasets to shared genes with non-zero variance yielded 18,377 common genes. To prevent data leakage across cohorts, gene-wise $z$-score standardization was performed independently within TCGA-LUAD and GSE72094.
+
+\subsection{Feature Screening and LASSO-Cox Modeling}
+Differential expression between TCGA-LUAD tumors ($n=515$) and normals ($n=59$) was assessed using Welch's two-sample $t$-test with Benjamini--Hochberg false discovery rate (FDR) control, retaining 4,158 differentially expressed genes (DEGs; $\text{FDR} < 0.05$, $|\log_2\text{FC}| \ge 1.0$). Each DEG was screened via univariate Cox proportional hazards regression in TCGA-LUAD, yielding 1,427 survival-associated candidates ($p < 0.05$). To build a parsimonious multivariable signature, we fit an $L_1$-penalized Cox model (LASSO-Cox) via \texttt{scikit-survival} using 10-fold stratified cross-validation (stratified by vital status) to select the regularization parameter $\alpha$ under the 1-SE rule. For any patient, the prognostic risk score is defined as:
+\begin{equation}
+\text{Risk Score} = \sum_{i=1}^{35} \beta_i \cdot z_i
+\end{equation}
+where $\beta_i$ is the fixed TCGA LASSO-Cox coefficient and $z_i$ is the cohort-standardized expression of gene $i$.
+
+\subsection{Evaluation, External Validation, and Pathway Enrichment}
+Patients in both cohorts were stratified into High- and Low-risk groups using the \textbf{TCGA training median risk score} as a fixed cutoff. Model discrimination was quantified by Harrell's C-index, Kaplan--Meier survival curves with log-rank tests, univariable Cox hazard ratios (High vs.\ Low risk), and inverse probability of censoring weighted (IPCW) time-dependent ROC curves at 1, 3, and 5 years. Biological pathway enrichment of the 35 signature genes was performed via Enrichr (\texttt{gseapy}) against GO Biological Process (2023), KEGG (2021), and Reactome (2022).
+
+\section{Results}
+
+\subsection{LASSO-Cox Signature Construction}
+Ten-fold cross-validation identified a compact 35-gene signature (Figure~\ref{fig:lasso}). Table~\ref{tab:signature} summarizes the selected genes, their LASSO coefficients, and univariate Cox statistics in TCGA-LUAD.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{../results/figures/fig1_lasso_cv.png}
+\caption{10-fold cross-validated C-index across the LASSO regularization path (A) and coefficient shrinkage profiles for the selected 35-gene signature (B).}
+\label{fig:lasso}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Gene} & \textbf{LASSO $\beta$} & \textbf{Univariate HR} & \textbf{Univariate $p$} & \textbf{FDR} \\
+\midrule
+\texttt{GNPNAT1} & +0.0949 & 1.525 & 4.68e-08 & 1.94e-04 \\
+\texttt{CYP17A1} & -0.0820 & 0.684 & 7.31e-06 & 0.0014 \\
+\texttt{C4orf38} & +0.0655 & 1.303 & 9.69e-04 & 0.0135 \\
+\texttt{RGS20} & +0.0630 & 1.429 & 4.72e-07 & 4.66e-04 \\
+\texttt{LDHA} & +0.0623 & 1.466 & 9.14e-07 & 4.66e-04 \\
+\texttt{FLNC} & +0.0569 & 1.370 & 1.27e-05 & 0.0017 \\
+\texttt{NXPH1} & +0.0502 & 1.220 & 0.0029 & 0.0245 \\
+\texttt{CLEC12B} & -0.0499 & 0.734 & 1.42e-04 & 0.0053 \\
+\texttt{TFAP2A} & +0.0497 & 1.336 & 5.36e-05 & 0.0032 \\
+\texttt{ATP8A2} & -0.0385 & 0.738 & 6.62e-05 & 0.0036 \\
+\texttt{C1QTNF6} & +0.0381 & 1.459 & 8.60e-07 & 4.66e-04 \\
+\texttt{FCRLA} & -0.0345 & 0.791 & 0.0012 & 0.0153 \\
+\texttt{BEX5} & -0.0286 & 0.759 & 1.34e-04 & 0.0052 \\
+\texttt{KLRG2} & -0.0284 & 0.788 & 0.0018 & 0.0197 \\
+\texttt{MS4A1} & -0.0279 & 0.747 & 8.31e-05 & 0.0039 \\
+\texttt{BCAN} & +0.0253 & 1.271 & 7.18e-04 & 0.0116 \\
+\texttt{RHOV} & +0.0229 & 1.441 & 1.01e-06 & 4.66e-04 \\
+\texttt{BEST4} & -0.0205 & 0.791 & 0.0023 & 0.0217 \\
+\texttt{P2RX1} & -0.0189 & 0.761 & 1.77e-04 & 0.0057 \\
+\texttt{GNMT} & -0.0164 & 0.682 & 2.50e-06 & 8.68e-04 \\
+\bottomrule
+\end{tabular}
+\caption{Showing top 20 of 35 signature genes ranked by $|\beta|$.}
+\label{tab:signature}
+\end{table}
+
+\subsection{Prognostic Stratification and External Validation}
+Table~\ref{tab:metrics} and Figures~\ref{fig:risk}--\ref{fig:roc} compare model performance between TCGA-LUAD and the independent GSE72094 cohort. As expected when transferring from RNA-seq training to an external microarray cohort, discrimination attenuated modestly (C-index from 0.737 to 0.660), yet High-risk patients in GSE72094 experienced significantly worse overall survival ($\text{HR} = 2.39$, log-rank $p = 6.08e-06$), with 1-year and 3-year AUCs of 0.717 and 0.696.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Cohort} & \textbf{$N$ (Events)} & \textbf{C-index} & \textbf{HR (95\% CI)} & \textbf{Log-rank $p$} & \textbf{1/3/5-yr AUC} \\
+\midrule
+TCGA-LUAD (Train) & 502 (182) & 0.737 & 3.30 (2.40--4.54) & 1.06e-14 & 0.784 / 0.763 / 0.769 \\
+GSE72094 (Val) & 398 (113) & 0.660 & 2.39 (1.62--3.53) & 6.08e-06 & 0.717 / 0.696 / 0.627 \\
+\bottomrule
+\end{tabular}
+\caption{Training and independent external validation performance using fixed TCGA-LUAD $\beta$ weights and median risk cutoff.}
+\label{tab:metrics}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{../results/figures/fig2_risk_profile.png}
+\caption{Risk score distribution and patient survival status in TCGA-LUAD (left) and GSE72094 (right).}
+\label{fig:risk}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{../results/figures/fig3_km_curves.png}
+\caption{Kaplan--Meier overall survival curves stratified by the fixed TCGA median risk score in TCGA-LUAD (A) and GSE72094 (B).}
+\label{fig:km}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{../results/figures/fig4_time_roc.png}
+\caption{IPCW time-dependent ROC curves at 1, 3, and 5 years in TCGA-LUAD (A) and GSE72094 (B).}
+\label{fig:roc}
+\end{figure}
+
+\subsection{Pathway Enrichment}
+Over-representation analysis of the 35 signature genes highlighted nominal enrichment ($p < 0.01$) in pathways including Positive Regulation Of Neuron Apoptotic Process, Positive Regulation Of Neuron Death, Metabolic Disorders Of Biological Oxidation Enzymes (Figure~\ref{fig:enr}). Adjusted $p$-values remained modest ($\text{FDR} \approx 0.10$), reflecting both the compact size of the signature and LASSO's tendency to select a single representative gene from correlated biological modules.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{../results/figures/fig5_pathway_enrichment.png}
+\caption{Top enriched GO Biological Process, KEGG, and Reactome terms among the LASSO-Cox signature genes.}
+\label{fig:enr}
+\end{figure}
+
+\section{Limitations and Future Directions}
+\begin{itemize}
+    \item \textbf{Cross-Platform Shift:} TCGA-LUAD uses bulk RNA-seq whereas GSE72094 uses an Affymetrix microarray (GPL15048). Cohort-wise $z$-scoring aligns marginal distributions but cannot remove probe-level dynamic range differences, contributing to the expected C-index drop from 0.737 to 0.660.
+    \item \textbf{Clinical Covariate Adjustment:} The current model evaluates transcriptomic risk alone. A natural next step is multivariable Cox adjustment for AJCC stage, age, sex, smoking history, and driver mutations (\textit{EGFR}, \textit{KRAS}, \textit{STK11}) to test whether the signature adds independent prognostic value beyond clinical staging.
+    \item \textbf{Retrospective Cohort Bias \& Censoring:} Both cohorts are retrospective and exhibit heavier right-censoring by year 5 (reflected in the lower 5-year AUC of 0.627 in GSE72094). Prospective validation and calibration curves would be required before clinical translation.
+\end{itemize}
+
+\end{document}
